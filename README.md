@@ -11,6 +11,13 @@ server returns information about that image or a converted copy.
 | Method | URL | Request | Response |
 |---|---|---|---|
 | GET | `/` | none | `{"service": "backend-cloud", "version": "X.Y.Z"}` |
+| POST | `/get/resolution` | multipart file field `image` | `{"width": 768, "height": 384, "resolution": "768x384", "format": "PNG", "mode": "RGB"}` |
+
+A missing or broken image returns status 400 with `{"error": "..."}`.
+
+```bash
+curl -F "image=@painting.png" http://YOUR-VM-IP:8000/get/resolution
+```
 
 ## Run locally
 
