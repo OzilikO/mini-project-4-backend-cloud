@@ -30,6 +30,11 @@ docker run -d --name backend-cloud -p 8000:8000 backend-cloud
 docker logs -f backend-cloud
 ```
 
+## Deployment
+
+The one-time setup of the Azure VM (Docker, open port 8000, self-hosted
+runner) is described in [AZURE_SETUP.md](AZURE_SETUP.md).
+
 ## CI/CD
 
 | Workflow | Trigger | What it does |
