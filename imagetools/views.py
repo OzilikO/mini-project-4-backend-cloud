@@ -4,12 +4,13 @@ The Flutter app sends the painted image as multipart/form-data, in a file
 field called "image" (like an HTML <input type="file" name="image">).
 """
 
+import io
 import logging
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET, require_POST
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 # Messages from this logger appear in "docker logs backend-cloud".
 logger = logging.getLogger(__name__)
@@ -68,3 +69,33 @@ def get_resolution(request):
             "mode": image.mode,
         }
     )
+
+
+@require_POST
+def convert_grayscale(request):
+    """POST /convert/grayscale -> the uploaded image in grayscale, as a PNG file."""
+    image, error = read_uploaded_image(request)
+    if error:
+        logger.warning("grayscale request from %s rejected", client_ip(request))
+        return error
+
+    # ImageOps.grayscale converts RGB to one luminance channel ("L" mode):
+    # L = 0.299 R + 0.587 G + 0.114 B
+    gray = ImageOps.grayscale(image)
+    buffer = io.BytesIO()
+    gray.save(buffer, format="PNG")
+
+    width, height = gray.size
+    logger.info(
+        "grayscale request from %s: %dx%d %s image -> %d byte PNG",
+        client_ip(request),
+        width,
+        height,
+        image.format,
+        buffer.tell(),
+    )
+    response = HttpResponse(buffer.getvalue(), content_type="image/png")
+    # The size is also sent in a header, so the app can show it without
+    # decoding the image.
+    response["X-Image-Resolution"] = f"{width}x{height}"
+    return response

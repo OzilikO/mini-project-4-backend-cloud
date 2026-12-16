@@ -12,11 +12,13 @@ server returns information about that image or a converted copy.
 |---|---|---|---|
 | GET | `/` | none | `{"service": "backend-cloud", "version": "X.Y.Z"}` |
 | POST | `/get/resolution` | multipart file field `image` | `{"width": 768, "height": 384, "resolution": "768x384", "format": "PNG", "mode": "RGB"}` |
+| POST | `/convert/grayscale` | multipart file field `image` | The image in grayscale as `image/png`, size in the `X-Image-Resolution` header |
 
 A missing or broken image returns status 400 with `{"error": "..."}`.
 
 ```bash
 curl -F "image=@painting.png" http://YOUR-VM-IP:8000/get/resolution
+curl -F "image=@painting.png" -o gray.png http://YOUR-VM-IP:8000/convert/grayscale
 ```
 
 ## Run locally
