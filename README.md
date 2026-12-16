@@ -1,4 +1,4 @@
-# backend-cloud
+# mini-project-4-backend-cloud
 
 Backend server 2 of **EE471 Mini Project 4: Digi Vincent**.
 
