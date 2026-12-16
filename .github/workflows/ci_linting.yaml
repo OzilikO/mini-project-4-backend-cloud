@@ -1,0 +1,60 @@
+# Lint-testing pipeline (same as In-class exercise Week 11, Task 2), plus the
+# Django unit tests: checks every pull request to main before it can be merged.
+name: CI Linting
+
+on:
+  pull_request:
+    branches: [main]   # only PRs that target main
+    # opened = when the PR is created; synchronize = when new commits are
+    # pushed to it (so a fixed PR is checked again); reopened = reopened PR.
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read   # these jobs only read the code
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Same ruff version as in .pre-commit-config.yaml.
+      - name: Install ruff and pre-commit
+        run: pip install ruff==0.17.6 pre-commit
+
+      # LINT: fails the job (exit code 1) if any rule is violated.
+      - name: Ruff lint check
+        run: ruff check .
+
+      # FORMAT: --check only REPORTS files that would be reformatted.
+      - name: Ruff format check
+        run: ruff format --check .
+
+      # Run every pre-commit hook on ALL files, in case someone skipped the
+      # local hooks (git commit --no-verify).
+      - name: Run pre-commit on all files
+        run: pre-commit run --all-files --show-diff-on-failure
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # The endpoints' unit tests (imagetools/tests.py).
+      - name: Run Django tests
+        run: python manage.py test --verbosity 2

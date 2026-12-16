@@ -1,0 +1,84 @@
+# Continuous Deployment to the Azure VM (like Week 11, Task 3, but in the cloud
+# and inside a Docker container).
+# After "CI Semantic Versioning" finishes successfully on main, this workflow
+# runs ON THE VM (self-hosted runner installed there), builds a new Docker
+# image from the released code and replaces the running container.
+name: CD Azure VM
+
+on:
+  # Automatic trigger: when the versioning workflow COMPLETES on main.
+  workflow_run:
+    workflows: ["CI Semantic Versioning"]   # must match that workflow's name
+    types: [completed]
+    branches: [main]
+  # Manual trigger: adds a "Run workflow" button in the Actions tab.
+  workflow_dispatch:
+
+# Never run two deployments at the same time.
+concurrency:
+  group: cd-azure-vm
+  cancel-in-progress: false
+
+env:
+  IMAGE: backend-cloud        # Docker image name
+  CONTAINER: backend-cloud    # Docker container name -> "docker logs backend-cloud"
+  PORT: "8000"                # port opened on the VM (and in the Azure firewall)
+
+jobs:
+  deploy:
+    # workflow_run fires on ANY completion (success or failure):
+    # only deploy when the versioning workflow succeeded (or when started by hand).
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: [self-hosted, linux]   # the runner on our Azure VM, not a GitHub server
+    steps:
+      # 1) PULL the latest code of main, including the release commit
+      #    that contains the new VERSION.
+      - name: Pull latest code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      # 2) BUILD a new image, tagged with the release version and "latest".
+      - name: Build Docker image
+        run: |
+          VERSION=$(cat VERSION)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          docker build -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+
+      # 3) STOP and remove the container of the previous version (if any).
+      - name: Stop previous container
+        run: docker rm -f "$CONTAINER" || true
+
+      # 4) START the new version in the background (-d).
+      #    --restart unless-stopped: starts again by itself after a VM reboot.
+      #    -p 8000:8000: VM port 8000 -> container port 8000.
+      #    The secret key is random for each deployment (this server has no
+      #    logins or sessions that would need a fixed key).
+      - name: Start new container
+        run: |
+          docker run -d \
+            --name "$CONTAINER" \
+            --restart unless-stopped \
+            -p "$PORT:8000" \
+            -e DJANGO_SECRET_KEY="$(openssl rand -hex 32)" \
+            "$IMAGE:$VERSION"
+
+      # 5) Check that the new version answers, and show the deployed version.
+      - name: Health check
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fs "http://localhost:$PORT/" > response.json; then
+              echo "Server answers: $(cat response.json)"
+              echo "## Deployed version $VERSION" >> "$GITHUB_STEP_SUMMARY"
+              docker logs --tail 20 "$CONTAINER"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$CONTAINER"
+          echo "The server did not answer on port $PORT"
+          exit 1
+
+      # 6) Delete unused old images so the small VM disk does not fill up.
+      - name: Clean up old images
+        run: docker image prune -f

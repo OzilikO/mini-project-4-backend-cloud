@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Django (this server does not use a database, but never commit one)
+db.sqlite3
+
+# Node (semantic-release, if run locally)
+node_modules/
+
+# Secrets (API keys, tokens) - never commit
+.env
+*.env

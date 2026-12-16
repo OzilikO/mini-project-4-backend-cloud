@@ -1,0 +1,15 @@
+# Files that are NOT copied into the Docker image (smaller, faster builds,
+# and no git history or secrets inside the container).
+.git
+.github
+.venv
+__pycache__
+*.pyc
+node_modules
+.env
+*.env
+publish
+CHANGELOG.md
+release.config.js
+.pre-commit-config.yaml
+ruff.toml
